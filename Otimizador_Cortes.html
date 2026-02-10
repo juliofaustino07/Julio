@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Otimizador de Corte Pro | Hidraulicentro</title>
+    <style>
+        :root {
+            --azul-hidra: #003366; /* Azul Industrial */
+            --dourado-hidra: #f1c40f; 
+            --cinza-claro: #f8f9fa;
+        }
+        body { font-family: 'Segoe UI', Roboto, sans-serif; background-color: #e9ecef; padding: 20px; color: #333; }
+        .container { max-width: 550px; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); margin: auto; border-top: 10px solid var(--azul-hidra); }
+        .header { text-align: center; border-bottom: 2px solid var(--cinza-claro); margin-bottom: 20px; padding-bottom: 10px; }
+        .header h1 { color: var(--azul-hidra); margin: 0; font-size: 22px; text-transform: uppercase; }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-size: 13px; font-weight: bold; color: #555; margin-bottom: 5px; }
+        input { width: 100%; padding: 12px; border: 1px solid #ced4da; border-radius: 8px; box-sizing: border-box; font-size: 16px; transition: 0.3s; }
+        input:focus { border-color: var(--azul-hidra); outline: none; box-shadow: 0 0 8px rgba(0,51,102,0.1); }
+        
+        button { width: 100%; background-color: var(--azul-hidra); color: white; padding: 16px; border: none; border-radius: 8px; margin-top: 10px; cursor: pointer; font-size: 16px; font-weight: bold; text-transform: uppercase; transition: 0.3s; }
+        button:hover { background-color: #002244; transform: translateY(-1px); }
+        
+        .result { margin-top: 25px; padding: 20px; border-radius: 10px; background: #f0f7ff; border: 1px solid #d1e3f5; display: none; }
+        .result h3 { margin-top: 0; color: var(--azul-hidra); font-size: 16px; border-bottom: 1px solid #d1e3f5; padding-bottom: 10px; }
+        .res-line { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #cfd9e3; }
+        .res-line:last-of-type { border-bottom: none; }
+        .sobra-box { margin-top: 15px; text-align: center; padding: 15px; border-radius: 8px; font-weight: bold; }
+        .ok { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+        .val { font-size: 20px; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>HIDRAULICENTRO</h1>
+        <p style="margin: 5px 0; font-weight: bold; color: #777;">Otimizador Corte de Tubos</p>
+    </div>
+    
+    <div class="form-group">
+        <label>Comprimento Bruto do Tubo (mm)</label>
+        <input type="number" id="tuboTotal" value="6000">
+    </div>
+
+    <div style="display: flex; gap: 10px;">
+        <div class="form-group" style="flex: 1;">
+            <label>Espessura Serrote (mm)</label>
+            <input type="number" id="serrote" value="2">
+        </div>
+        <div class="form-group" style="flex: 1;">
+            <label>Nº Max Cortes Alternativos. (Qtd)</label>
+            <input type="number" id="maxAlt" value="4">
+        </div>
+    </div>
+
+    <div class="form-group" style="background: #fdfdfd; padding: 15px; border-radius: 8px; border: 1px solid #eee;">
+        <label style="color: var(--azul-hidra);">Medida Principal (mm)</label>
+        <input type="number" id="m1" placeholder="Ex: 850">
+
+        <label style="margin-top: 15px;">Medida Alternativa A (mm)</label>
+        <input type="number" id="m2" placeholder="Ex: 200">
+
+        <label style="margin-top: 15px;">Medida Alternativa B (mm)</label>
+        <input type="number" id="m3" placeholder="Ex: 150">
+    </div>
+
+    <button onclick="otimizarHidra()">Calcular Otimização Técnica</button>
+
+    <div id="resultado" class="result">
+        <h3>PLANO DE CORTE SUGERIDO</h3>
+        <div id="detalhes"></div>
+        <div id="sobraStatus" class="sobra-box">
+            Sobra Estimada: <span id="valorSobra" class="val">0 mm</span>
+        </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; font-size: 11px; color: #aaa; font-weight: bold;">
+        DEPARTAMENTO DE PRODUÇÃO | 2026
+    </div>
+</div>
+
+<script>
+function otimizarHidra() {
+    const L = parseFloat(document.getElementById('tuboTotal').value);
+    const s = parseFloat(document.getElementById('serrote').value);
+    const m1 = parseFloat(document.getElementById('m1').value);
+    const m2 = parseFloat(document.getElementById('m2').value) || 0;
+    const m3 = parseFloat(document.getElementById('m3').value) || 0;
+    const maxAlt = parseInt(document.getElementById('maxAlt').value) || 0;
+
+    if (!m1) { alert("Insira a medida principal."); return; }
+
+    let melhorSolucao = null;
+    let maxN1 = Math.floor((L + s) / (m1 + s));
+
+    // Procurar a melhor solução, começando pelo máximo de N1 e descendo se necessário
+    // para encontrar um desperdício < 20mm
+    for (let n1 = maxN1; n1 >= 0; n1--) {
+        let gastoM1 = n1 > 0 ? (n1 * m1) + (n1 * s) : 0;
+        let restoM1 = L - gastoM1;
+        
+        if (restoM1 < -s) continue;
+
+        for (let n2 = 0; n2 <= maxAlt; n2++) {
+            for (let n3 = 0; n3 <= (maxAlt - n2); n3++) {
+                let totalCortes = n1 + n2 + n3;
+                let gastoTotal = (n1 * m1) + (n2 * m2) + (n3 * m3) + (totalCortes * s);
+                
+                // Ajuste: o último corte não precisa de serrote se for no fim do tubo, 
+                // mas por segurança mantemos a folga.
+                let sobra = L - gastoTotal + s; 
+
+                if (sobra >= 0) {
+                    if (!melhorSolucao || sobra < melhorSolucao.sobra) {
+                        melhorSolucao = { n1, n2, n3, sobra };
+                    }
+                    // Se atingirmos o objetivo de < 20mm, paramos para manter o máximo de N1
+                    if (sobra < 20) break;
+                }
+            }
+            if (melhorSolucao && melhorSolucao.sobra < 20) break;
+        }
+        if (melhorSolucao && melhorSolucao.sobra < 20) break;
+    }
+
+    if (melhorSolucao) {
+        document.getElementById('resultado').style.display = 'block';
+        document.getElementById('detalhes').innerHTML = `
+            <div class="res-line"><span>Principal (${m1}mm):</span> <strong>${melhorSolucao.n1} un</strong></div>
+            ${m2 > 0 ? `<div class="res-line"><span>Alternativa A (${m2}mm):</span> <strong>${melhorSolucao.n2} un</strong></div>` : ''}
+            ${m3 > 0 ? `<div class="res-line"><span>Alternativa B (${m3}mm):</span> <strong>${melhorSolucao.n3} un</strong></div>` : ''}
+        `;
+        const vSobra = document.getElementById('valorSobra');
+        vSobra.innerText = melhorSolucao.sobra.toFixed(1) + " mm";
+        
+        const statusBox = document.getElementById('sobraStatus');
+        if (melhorSolucao.sobra < 20) {
+            statusBox.className = "sobra-box ok";
+            statusBox.innerHTML += "<br><small>Otimização Ideal (< 20mm)</small>";
+        } else {
+            statusBox.className = "sobra-box warning";
+            statusBox.innerHTML += "<br><small>Sobra acima do objetivo</small>";
+        }
+    }
+}
+</script>
+</body>
+</html>
